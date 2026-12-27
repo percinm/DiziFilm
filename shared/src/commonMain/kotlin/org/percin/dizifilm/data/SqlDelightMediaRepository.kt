@@ -98,11 +98,10 @@ private const val EPISODE_SYNC_CONCURRENCY = 4
 private const val STALE_EPISODE_ALERT_DAYS = 14
 
 /**
- * Tüm platformlarda (Android/iOS/Desktop/Web) AYNI implementasyon kullanılır. Web'de SQLDelight'ın
- * web-worker-driver'ı (sql.js tabanlı) tamamen asenkron çalıştığı için tüm veritabanı katmanı
+ * Tüm platformlarda (Android/iOS/Desktop) AYNI implementasyon kullanılır. Veritabanı katmanı
  * `generateAsync = true` ile derlenmiştir; sorgular `.awaitAsList()` / `.awaitAsOneOrNull()` gibi
- * suspend uzantılarla çalıştırılır. Bu API, senkron sürücülerde (Android/iOS/JVM) de aynı şekilde
- * çalışır — orada suspend çağrılar anında tamamlanır, gerçek bir askıya alma olmaz.
+ * suspend uzantılarla çalıştırılır. Sürücüler senkron olduğundan bu çağrılar anında tamamlanır,
+ * gerçek bir askıya alma olmaz.
  */
 class SqlDelightMediaRepository(
     private val databaseDriverFactory: DatabaseDriverFactory,

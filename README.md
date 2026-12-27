@@ -1,6 +1,6 @@
 # DiziFilm
 
-Dizi ve film takip uygulaması. Android, iOS, masaüstü ve web için tek koddan (Kotlin Multiplatform
+Dizi ve film takip uygulaması. Android, iOS ve masaüstü için tek koddan (Kotlin Multiplatform
 ve Compose Multiplatform) derlenir.
 
 ## Özellikler
@@ -11,7 +11,7 @@ ve Compose Multiplatform) derlenir.
 - Benzer dizi ve film önerileri
 - JSON ile yedekleme ve geri yükleme
 
-Masaüstü ve web sürümlerinde bildirimler yalnızca uygulama açıkken gelir.
+Masaüstü sürümünde bildirimler yalnızca uygulama açıkken gelir.
 
 ## Kurulum
 
@@ -24,7 +24,6 @@ Uygulama ücretsiz bir TMDB erişim anahtarı ister. TMDB hesabınızda **Ayarla
 |---|---|
 | Android | `./gradlew :androidApp:assembleDebug` |
 | Masaüstü | `./gradlew :desktopApp:run` |
-| Web | `./gradlew :webApp:wasmJsBrowserDevelopmentRun` |
 | iOS | Mac'te `iosApp/iosApp.xcodeproj` dosyasını Xcode ile açın |
 | Testler | `./gradlew :shared:jvmTest` |
 

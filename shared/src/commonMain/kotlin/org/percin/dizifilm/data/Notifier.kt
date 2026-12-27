@@ -7,7 +7,7 @@ import org.percin.dizifilm.domain.MediaItem
 import org.percin.dizifilm.domain.NewEpisodeAlert
 
 /**
- * Gerekiyorsa (Android 13+, iOS, web tarayıcısı) sistem bildirimi izni ister.
+ * Gerekiyorsa (Android 13+, iOS) sistem bildirimi izni ister.
  * Uygulama başlangıcında bir kez çağrılması yeterlidir. Zaten izin varsa
  * veya platform izin gerektirmiyorsa (Desktop) hiçbir şey yapmaz.
  */
@@ -17,12 +17,11 @@ expect fun requestNotificationPermission()
  * Platforma özel gerçek bir sistem bildirimi gösterir:
  * - Android/iOS: gerçek push-tarzı yerel bildirim
  * - Desktop: sistem tepsisi (system tray) balonu
- * - Web: tarayıcı Notification API'si
  * İzin verilmemişse veya platform desteklemiyorsa sessizce hiçbir şey yapmaz.
  *
  * [showId] bildirime tıklandığında hangi dizi/filmin detay ekranının açılacağını
  * belirler — her platformun kendi tıklama mekanizması (Android intent, iOS bildirim
- * delegate'i, masaüstü tepsi ikonu tıklaması, web bildirimi onclick'i) bu id'yi
+ * delegate'i, masaüstü tepsi ikonu tıklaması) bu id'yi
  * [PendingNotificationNavigation]'a yazmalıdır.
  */
 expect fun showSystemNotification(title: String, message: String, showId: Long)

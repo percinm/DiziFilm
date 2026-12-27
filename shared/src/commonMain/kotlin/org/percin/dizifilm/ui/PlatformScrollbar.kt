@@ -7,7 +7,7 @@ import androidx.compose.ui.Modifier
 
 /**
  * Yalnızca masaüstünde (Desktop/JVM) görünen, sürüklenebilir dikey kaydırma çubuğu.
- * Android/iOS/Web'de hiçbir şey çizmez — dokunmatik kaydırma zaten yeterli, fare
+ * Android/iOS'ta hiçbir şey çizmez — dokunmatik kaydırma zaten yeterli, fare
  * kullanıcısı için ise pencere küçüldüğünde içeriğin kaydırılabilir olduğunu gösterir.
  */
 @Composable
