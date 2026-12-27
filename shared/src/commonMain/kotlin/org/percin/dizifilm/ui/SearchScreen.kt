@@ -58,7 +58,7 @@ fun TmdbSearchScreen(
     val mediaById = remember(allMedia) { allMedia.associateBy { it.id } }
     var pendingUntrack by remember { mutableStateOf<MediaItem?>(null) }
 
-    // Başka bir ekrandan (ör. "Takip Ettiklerim"deki "TMDB'de Ara" butonu) bir sorguyla
+    // Başka bir ekrandan (ör. "Takiplerim"deki "TMDB'de Ara" butonu) bir sorguyla
     // buraya yönlendirildiysek, arama kutusunu o sorguyla doldurup tüketildiğini bildiririz.
     // Aşağıdaki LaunchedEffect(query) bunu otomatik olarak TMDB'de aratır.
     LaunchedEffect(initialQuery) {

@@ -47,7 +47,7 @@ fun App(repository: MediaRepository) {
     val pagerState = rememberPagerState(initialPage = NavigationTab.BROWSE.ordinal) { NavigationTab.entries.size }
     val coroutineScope = rememberCoroutineScope()
     val currentTab = NavigationTab.entries[pagerState.currentPage]
-    // "Takip Ettiklerim" ekranındaki "TMDB'de Ara" butonuyla Ara sekmesine geçerken
+    // "Takiplerim" ekranındaki "TMDB'de Ara" butonuyla Ara sekmesine geçerken
     // taşınacak sorgu — SearchScreen açıldığında bir kerelik tüketilir (aşağıda null'lanır).
     var pendingSearchQuery by remember { mutableStateOf<String?>(null) }
     var selectedMedia by remember { mutableStateOf<MediaItem?>(null) }

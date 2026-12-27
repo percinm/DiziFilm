@@ -135,7 +135,7 @@ fun UpcomingScreen(
             state = pagerState,
             modifier = Modifier.fillMaxSize()
         ) { page ->
-            // Aşağı çekince TMDB'den yeni bölüm/tarih kontrolü (Takip Ettiklerim ekranındakiyle aynı yenileme).
+            // Aşağı çekince TMDB'den yeni bölüm/tarih kontrolü (Takiplerim ekranındakiyle aynı yenileme).
             PullToRefreshBox(
                 isRefreshing = isRefreshing,
                 onRefresh = { viewModel.manualRefresh() },

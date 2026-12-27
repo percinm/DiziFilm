@@ -10,13 +10,20 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 enum class NavigationTab(val label: String, val icon: ImageVector) {
-    BROWSE("Takip Ettiklerim", Icons.AutoMirrored.Filled.List),
+    BROWSE("Takiplerim", Icons.AutoMirrored.Filled.List),
     SEARCH("Ara", Icons.Default.Search),
     UPCOMING("Bu Hafta", Icons.Default.PlayArrow),
     FAVORITES("Favoriler", Icons.Default.Favorite)
+}
+
+/** Dar ekranda ya da büyük yazı boyutunda ikinci satıra taşmasın. */
+@Composable
+private fun TabLabel(tab: NavigationTab) {
+    Text(tab.label, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
 }
 
 @Composable
@@ -42,7 +49,7 @@ fun AdaptiveNavigationLayout(
                             selected = currentTab == tab,
                             onClick = { onTabSelected(tab) },
                             icon = { Icon(tab.icon, contentDescription = tab.label) },
-                            label = { Text(tab.label) }
+                            label = { TabLabel(tab) }
                         )
                     }
                 }
@@ -66,7 +73,7 @@ fun AdaptiveNavigationLayout(
                                 selected = currentTab == tab,
                                 onClick = { onTabSelected(tab) },
                                 icon = { Icon(tab.icon, contentDescription = tab.label) },
-                                label = { Text(tab.label) }
+                                label = { TabLabel(tab) }
                             )
                         }
                     }

@@ -344,7 +344,7 @@ fun BrowseScreen(
     }
 }
 
-/** "Takip Ettiklerim"de arama kutusunun altında gösterilen, TMDB'de aramaya devam etme kısayolu. */
+/** "Takiplerim"de arama kutusunun altında gösterilen, TMDB'de aramaya devam etme kısayolu. */
 @Composable
 private fun TmdbSearchShortcut(
     query: String,
