@@ -1,0 +1,114 @@
+CREATE TABLE mediaItemTable (
+    id INTEGER NOT NULL PRIMARY KEY,
+    title TEXT NOT NULL,
+    type TEXT NOT NULL, -- 'TV_SHOW' or 'MOVIE'
+    posterUrl TEXT NOT NULL,
+    overview TEXT NOT NULL,
+    isFavorite INTEGER NOT NULL DEFAULT 0, -- 0 = false, 1 = true
+    isTracking INTEGER NOT NULL DEFAULT 0,
+    muteNotifications INTEGER NOT NULL DEFAULT 0,
+    rating REAL NOT NULL,
+    releaseDate TEXT NOT NULL,
+    movieWatched INTEGER NOT NULL DEFAULT 0 -- only for movies: 0 = unwatched, 1 = watched
+);
+
+CREATE TABLE episodeTable (
+    id INTEGER NOT NULL PRIMARY KEY,
+    showId INTEGER NOT NULL,
+    season INTEGER NOT NULL,
+    number INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    airDate TEXT NOT NULL,
+    isWatched INTEGER NOT NULL DEFAULT 0,
+    alertShown INTEGER NOT NULL DEFAULT 0, -- 0 = bu bölüm için "yeni bölüm" uyarısı henüz gösterilmedi
+    FOREIGN KEY(showId) REFERENCES mediaItemTable(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_episode_showId ON episodeTable(showId);
+CREATE INDEX idx_episode_alert ON episodeTable(alertShown, airDate);
+CREATE INDEX idx_mediaItem_tracking ON mediaItemTable(isTracking);
+CREATE INDEX idx_mediaItem_favorite ON mediaItemTable(isFavorite);
+CREATE INDEX idx_mediaItem_type ON mediaItemTable(type);
+CREATE INDEX idx_mediaItem_type_fav ON mediaItemTable(type, isFavorite);
+
+-- Queries
+getAllMedia:
+SELECT * FROM mediaItemTable;
+
+getMediaById:
+SELECT * FROM mediaItemTable WHERE id = ?;
+
+getTrackedMedia:
+SELECT * FROM mediaItemTable WHERE isTracking = 1;
+
+getFavorites:
+SELECT * FROM mediaItemTable WHERE isFavorite = 1;
+
+insertMediaItem:
+INSERT OR REPLACE INTO mediaItemTable(id, title, type, posterUrl, overview, isFavorite, isTracking, muteNotifications, rating, releaseDate, movieWatched)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- Başlığı günceller (ör. kanji gibi Latin olmayan adı İngilizce/romaji ile değiştirmek için).
+updateMediaTitle:
+UPDATE mediaItemTable SET title = ? WHERE id = ?;
+
+updateMediaReleaseDate:
+UPDATE mediaItemTable SET releaseDate = ? WHERE id = ?;
+
+updateFavorite:
+UPDATE mediaItemTable SET isFavorite = ? WHERE id = ?;
+
+updateTracking:
+UPDATE mediaItemTable SET isTracking = ? WHERE id = ?;
+
+updateNotifications:
+UPDATE mediaItemTable SET muteNotifications = ? WHERE id = ?;
+
+updateMovieWatched:
+UPDATE mediaItemTable SET movieWatched = ? WHERE id = ?;
+
+getEpisodesForShow:
+SELECT * FROM episodeTable WHERE showId = ? ORDER BY season ASC, number ASC;
+
+getAllEpisodes:
+SELECT * FROM episodeTable ORDER BY showId ASC, season ASC, number ASC;
+
+insertEpisode:
+INSERT OR REPLACE INTO episodeTable(id, showId, season, number, title, airDate, isWatched, alertShown)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+-- Zaten bilinen bir bölümün başlığını/yayın tarihini (ve uyarı bayrağını) günceller;
+-- izlenme durumuna dokunmaz. Haftalık TMDB senkronu tarih kaymalarını yakalamak için kullanır.
+updateEpisodeDetails:
+UPDATE episodeTable SET title = ?, airDate = ?, alertShown = ? WHERE id = ?;
+
+updateEpisodeWatched:
+UPDATE episodeTable SET isWatched = ? WHERE id = ?;
+
+
+-- Yayın tarihi gelmiş ama henüz uyarısı gösterilmemiş, takip edilen ve bildirimi
+-- kapalı olmayan dizilere ait bölümleri getirir. Tamamen yerel; TMDB'ye gitmez.
+-- isSeasonFinale: bu bölüm, o sezonda YERELDE BİLİNEN en yüksek numaralı bölümse 1 döner.
+-- Not: Bir dizi ilk eklendiğinde/senkronlandığında TMDB genelde o sezonun tüm bölüm
+-- roster'ını (ileri tarihli olanlar dahil) verir, bu yüzden bu yaklaşım pratikte doğru
+-- çalışır. Ama TMDB bir sezonun bölümlerini zamanla tek tek açıklarsa, henüz TMDB'nin
+-- açıklamadığı gerçek son bölüm gelene kadar bir ara bölüm geçici olarak "final"
+-- sanılabilir. Kesin çözüm TMDB'nin season.episode_count alanını ayrı saklamak olurdu,
+-- ama bu ek bir şema değişikliği (ve kullanıcı için DB sıfırlama) gerektirir.
+getEpisodesReadyForAlert:
+SELECT episodeTable.id, episodeTable.showId, episodeTable.season, episodeTable.number,
+       episodeTable.title, episodeTable.airDate, mediaItemTable.title AS showTitle,
+       (episodeTable.number = (
+           SELECT MAX(e2.number) FROM episodeTable e2
+           WHERE e2.showId = episodeTable.showId AND e2.season = episodeTable.season
+       )) AS isSeasonFinale
+FROM episodeTable
+INNER JOIN mediaItemTable ON episodeTable.showId = mediaItemTable.id
+WHERE episodeTable.alertShown = 0
+  AND episodeTable.airDate != ''
+  AND episodeTable.airDate <= :today
+  AND mediaItemTable.isTracking = 1
+  AND mediaItemTable.muteNotifications = 0;
+
+markEpisodeAlertShown:
+UPDATE episodeTable SET alertShown = 1 WHERE id = ?;

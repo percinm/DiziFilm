@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Uygulamanın ilk karesinden itibaren koyu arka plan: Compose içeriği çizilene kadar
+        pencere arka planı da koyu olduğundan açılışta/yönlendirmede beyaz parlama görülmez.
+        Üst tema koyu Material (Light değil).
+    -->
+    <style name="Theme.DiziFilm" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/launch_background</item>
+        <item name="android:colorBackground">@color/launch_background</item>
+    </style>
+</resources>
