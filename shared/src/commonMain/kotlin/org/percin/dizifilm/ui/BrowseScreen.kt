@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import org.percin.dizifilm.domain.Episode
 import org.percin.dizifilm.domain.MediaItem
 import org.percin.dizifilm.domain.MediaType
 
@@ -56,11 +58,15 @@ fun BrowseScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf(MediaFilter.ALL) }
 
-    val filteredList = remember(trackedMedia, searchQuery, selectedFilter) {
-        trackedMedia.filter { item ->
-            selectedFilter.matches(item) && item.title.contains(searchQuery, ignoreCase = true)
-        }
+    val isSearching = searchQuery.isNotBlank()
+
+    // Arama; dizi/film süzgecine ve izlenme durumuna bakmadan bütün takip listesinde yapılır.
+    val searchResults = remember(trackedMedia, searchQuery) {
+        val query = searchQuery.trim()
+        if (query.isEmpty()) emptyList() else trackedMedia.filter { it.title.contains(query, ignoreCase = true) }
     }
+
+    val filteredList = remember(trackedMedia, selectedFilter) { trackedMedia.filter(selectedFilter::matches) }
 
     // Dizi, en az bir bölümü izlendiyse "izlenenler"e girer.
     val (watchedList, unwatchedList) = remember(filteredList, episodesMap) {
@@ -90,6 +96,7 @@ fun BrowseScreen(
     // bilmesi hem de sayfalar arası geçişte kaydırma konumunun korunması için.
     val unwatchedGridState = rememberLazyGridState()
     val watchedGridState = rememberLazyGridState()
+    val searchGridState = rememberLazyGridState()
     val activeGridState = if (pagerState.currentPage == 0) unwatchedGridState else watchedGridState
     val currentActiveGridState by rememberUpdatedState(activeGridState)
 
@@ -122,6 +129,9 @@ fun BrowseScreen(
             }
         }
     }
+
+    // Sorgu değişince sonuçlar baştan gösterilsin.
+    LaunchedEffect(searchQuery) { searchGridState.scrollToItem(0) }
 
     // Sayfa değişince, yeni sayfa en üstteyse bölüm tekrar açılsın.
     LaunchedEffect(pagerState.currentPage) {
@@ -170,7 +180,7 @@ fun BrowseScreen(
 
         // Aradığın şey takip listende yoksa doğrudan TMDB'de aratabilmen için kısayol. Klavye açıkken
         // görünür kalsın diye listenin en altında değil, arama kutusunun hemen altında durur.
-        AnimatedVisibility(visible = searchQuery.isNotBlank()) {
+        AnimatedVisibility(visible = isSearching) {
             TmdbSearchShortcut(
                 query = searchQuery,
                 onClick = {
@@ -183,7 +193,7 @@ fun BrowseScreen(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        AnimatedVisibility(visible = continueWatching.isNotEmpty() && searchQuery.isBlank()) {
+        AnimatedVisibility(visible = continueWatching.isNotEmpty() && !isSearching) {
             Column(modifier = Modifier.animateContentSize()) {
                 if (continueCollapsed) {
                     // Daraltılmış hâl: ince bir başlık satırı, dokununca açılır.
@@ -243,15 +253,34 @@ fun BrowseScreen(
             }
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-            MediaFilterChips(
-                selected = selectedFilter,
-                onSelect = { selectedFilter = it },
-                chipModifier = Modifier.padding(end = 8.dp)
-            )
+        if (!isSearching) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                MediaFilterChips(
+                    selected = selectedFilter,
+                    onSelect = { selectedFilter = it },
+                    chipModifier = Modifier.padding(end = 8.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        val mediaGrid: @Composable (List<MediaItem>, LazyGridState) -> Unit = { mediaItems, gridState ->
+            TrackedMediaGrid(
+                mediaItems = mediaItems,
+                gridState = gridState,
+                episodesMap = episodesMap,
+                isRefreshing = isRefreshing,
+                onRefresh = { viewModel.manualRefresh() },
+                onMediaClick = { item ->
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
+                    onMediaClick(item)
+                },
+                onFavoriteClick = { viewModel.toggleFavorite(it.id) },
+                onTrackingClick = { if (it.isTracking) pendingUntrack = it else viewModel.toggleTracking(it.id) }
+            )
+        }
 
         if (trackedMedia.isEmpty()) {
             EmptyState(
@@ -262,6 +291,8 @@ fun BrowseScreen(
                 onAction = { onNavigateToSearch("") },
                 modifier = Modifier.fillMaxSize()
             )
+        } else if (isSearching) {
+            mediaGrid(searchResults, searchGridState)
         } else {
             SecondaryTabRow(
                 selectedTabIndex = pagerState.currentPage,
@@ -286,61 +317,65 @@ fun BrowseScreen(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize()
             ) { page ->
-                val currentList = if (page == 0) unwatchedList else watchedList
-
-                PullToRefreshBox(
-                    isRefreshing = isRefreshing,
-                    onRefresh = { viewModel.manualRefresh() },
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    val gridState = if (page == 0) unwatchedGridState else watchedGridState
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        LazyVerticalGrid(
-                            state = gridState,
-                            columns = GridCells.Adaptive(160.dp),
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = 16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            if (currentList.isEmpty()) {
-                                item(span = { GridItemSpan(maxLineSpan) }) {
-                                    EmptyState(
-                                        icon = Icons.Default.Search,
-                                        title = "Burada gösterilecek içerik bulunamadı",
-                                        modifier = Modifier.fillMaxWidth().height(280.dp)
-                                    )
-                                }
-                            } else {
-                                items(currentList, key = { it.id }) { item ->
-                                    MediaCard(
-                                        item = item,
-                                        episodes = episodesMap[item.id] ?: emptyList(),
-                                        onClick = {
-                                            focusManager.clearFocus()
-                                            keyboardController?.hide()
-                                            onMediaClick(item)
-                                        },
-                                        onFavoriteClick = { viewModel.toggleFavorite(item.id) },
-                                        onTrackingClick = {
-                                            if (item.isTracking) pendingUntrack = item else viewModel.toggleTracking(item.id)
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                        PlatformVerticalScrollbarForGrid(
-                            gridState = gridState,
-                            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 4.dp, horizontal = 1.dp)
-                        )
-                    }
-                }
+                if (page == 0) mediaGrid(unwatchedList, unwatchedGridState) else mediaGrid(watchedList, watchedGridState)
             }
         }
     }
 
     pendingUntrack?.let { item ->
         UntrackConfirmDialog(item, viewModel, onClose = { pendingUntrack = null })
+    }
+}
+
+/** Takip listesinin aşağı çekince yenilenen kart ızgarası; sekmeler ve arama sonuçları ortak kullanır. */
+@Composable
+private fun TrackedMediaGrid(
+    mediaItems: List<MediaItem>,
+    gridState: LazyGridState,
+    episodesMap: Map<Long, List<Episode>>,
+    isRefreshing: Boolean,
+    onRefresh: () -> Unit,
+    onMediaClick: (MediaItem) -> Unit,
+    onFavoriteClick: (MediaItem) -> Unit,
+    onTrackingClick: (MediaItem) -> Unit
+) {
+    PullToRefreshBox(
+        isRefreshing = isRefreshing,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        LazyVerticalGrid(
+            state = gridState,
+            columns = GridCells.Adaptive(160.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (mediaItems.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    EmptyState(
+                        icon = Icons.Default.Search,
+                        title = "Burada gösterilecek içerik bulunamadı",
+                        modifier = Modifier.fillMaxWidth().height(280.dp)
+                    )
+                }
+            } else {
+                items(mediaItems, key = { it.id }) { item ->
+                    MediaCard(
+                        item = item,
+                        episodes = episodesMap[item.id].orEmpty(),
+                        onClick = { onMediaClick(item) },
+                        onFavoriteClick = { onFavoriteClick(item) },
+                        onTrackingClick = { onTrackingClick(item) }
+                    )
+                }
+            }
+        }
+        PlatformVerticalScrollbarForGrid(
+            gridState = gridState,
+            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(vertical = 4.dp, horizontal = 1.dp)
+        )
     }
 }
 
